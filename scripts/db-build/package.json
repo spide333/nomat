@@ -1,0 +1,33 @@
+{
+  "name": "@nomat/db-build",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "stage:1": "tsx 01-fetch-chart-data.ts",
+    "stage:2": "tsx 02-merge-and-dedupe.ts",
+    "stage:3": "tsx 03-youtube-search.ts",
+    "stage:4": "tsx 04-most-replayed.ts",
+    "stage:5": "tsx 05-aliases.ts",
+    "stage:6": "tsx 06-extra-quizzes.ts",
+    "stage:7": "tsx 07-upload-to-supabase.ts",
+    "run:all": "tsx run-all.ts"
+  },
+  "dependencies": {
+    "@nomat/shared": "workspace:*",
+    "cheerio": "^1.0.0",
+    "undici": "^7.0.0",
+    "playwright": "^1.48.0",
+    "googleapis": "^144.0.0",
+    "@anthropic-ai/sdk": "^0.32.0",
+    "@supabase/supabase-js": "^2.45.0",
+    "dotenv": "^16.4.0"
+  },
+  "devDependencies": {
+    "tsx": "^4.19.0",
+    "vitest": "^2.1.0",
+    "typescript": "^5.6.0"
+  }
+}
