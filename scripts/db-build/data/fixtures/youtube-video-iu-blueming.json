@@ -1,0 +1,24 @@
+{
+  "kind": "youtube#videoListResponse",
+  "etag": "CVvVuGsAfvGHxVkqGIBdfBrvUGs",
+  "items": [
+    {
+      "kind": "youtube#video",
+      "etag": "Ffp4VmSd_1p2GiHKP1hQb8ZWs9U",
+      "id": "o_nxIQTM_B0",
+      "contentDetails": {
+        "duration": "PT4M40S",
+        "dimension": "2d",
+        "definition": "hd",
+        "caption": "false",
+        "licensedContent": true,
+        "contentRating": {},
+        "projection": "rectangular"
+      }
+    }
+  ],
+  "pageInfo": {
+    "totalResults": 1,
+    "resultsPerPage": 1
+  }
+}

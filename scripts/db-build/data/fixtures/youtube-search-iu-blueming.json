@@ -1,0 +1,182 @@
+{
+  "kind": "youtube#searchListResponse",
+  "etag": "dn8X84a-62HHkLSs4M0MjWQsELk",
+  "nextPageToken": "CAUQAA",
+  "regionCode": "KR",
+  "pageInfo": {
+    "totalResults": 725194,
+    "resultsPerPage": 5
+  },
+  "items": [
+    {
+      "kind": "youtube#searchResult",
+      "etag": "DZGehfShX1jVjlkrS9JyZI8SXSM",
+      "id": {
+        "kind": "youtube#video",
+        "videoId": "o_nxIQTM_B0"
+      },
+      "snippet": {
+        "publishedAt": "2019-12-24T15:00:19Z",
+        "channelId": "UC3SyT4_WLHzN7JmHQwKQZww",
+        "title": "[IU] Blueming Live Clip (2019 IU Tour Concert &#39;Love, poem&#39;)",
+        "description": "[dlwlrma 2Million Subscriber Special] Blueming Live Clip (2019 IU Tour Concert 'Love, poem') [이지금 200만 구독자 기념] ...",
+        "thumbnails": {
+          "default": {
+            "url": "https://i.ytimg.com/vi/o_nxIQTM_B0/default.jpg",
+            "width": 120,
+            "height": 90
+          },
+          "medium": {
+            "url": "https://i.ytimg.com/vi/o_nxIQTM_B0/mqdefault.jpg",
+            "width": 320,
+            "height": 180
+          },
+          "high": {
+            "url": "https://i.ytimg.com/vi/o_nxIQTM_B0/hqdefault.jpg",
+            "width": 480,
+            "height": 360
+          }
+        },
+        "channelTitle": "이지금 [IU Official]",
+        "liveBroadcastContent": "none",
+        "publishTime": "2019-12-24T15:00:19Z"
+      }
+    },
+    {
+      "kind": "youtube#searchResult",
+      "etag": "1Pj-DtEsig5SBCbD6JFSBqIxbbA",
+      "id": {
+        "kind": "youtube#video",
+        "videoId": "D1PvIWdJ8xo"
+      },
+      "snippet": {
+        "publishedAt": "2019-11-18T09:00:02Z",
+        "channelId": "UCweOkPb1wVVH0Q0Tlj4a5Pw",
+        "title": "[MV] IU(아이유) _ Blueming(블루밍)",
+        "description": "[MV] IU(아이유) _ Blueming 1theK가 제작한 '1theK Originals-원더케이 오리지널' 채널이 오픈되었습니다:) 많은 관심과 구독 부탁 ...",
+        "thumbnails": {
+          "default": {
+            "url": "https://i.ytimg.com/vi/D1PvIWdJ8xo/default.jpg",
+            "width": 120,
+            "height": 90
+          },
+          "medium": {
+            "url": "https://i.ytimg.com/vi/D1PvIWdJ8xo/mqdefault.jpg",
+            "width": 320,
+            "height": 180
+          },
+          "high": {
+            "url": "https://i.ytimg.com/vi/D1PvIWdJ8xo/hqdefault.jpg",
+            "width": 480,
+            "height": 360
+          }
+        },
+        "channelTitle": "1theK (원더케이)",
+        "liveBroadcastContent": "none",
+        "publishTime": "2019-11-18T09:00:02Z"
+      }
+    },
+    {
+      "kind": "youtube#searchResult",
+      "etag": "QGlENvdXsr-_bQvDCcmxopeIq9s",
+      "id": {
+        "kind": "youtube#video",
+        "videoId": "yCFMJrneOUs"
+      },
+      "snippet": {
+        "publishedAt": "2024-03-25T09:00:47Z",
+        "channelId": "UCoBcjaSab_CLwBOKe-8Fvjw",
+        "title": "아이유(IU) - Blueming(블루밍) [가사/Lyrics]",
+        "description": "아이유(IU) - Blueming(블루밍) [가사/Lyrics] #아이유 #IU #Blueming #블루밍 발매 : 2019.11.18 아티스트 : 아이유(IU) 앨범 : Love ...",
+        "thumbnails": {
+          "default": {
+            "url": "https://i.ytimg.com/vi/yCFMJrneOUs/default.jpg",
+            "width": 120,
+            "height": 90
+          },
+          "medium": {
+            "url": "https://i.ytimg.com/vi/yCFMJrneOUs/mqdefault.jpg",
+            "width": 320,
+            "height": 180
+          },
+          "high": {
+            "url": "https://i.ytimg.com/vi/yCFMJrneOUs/hqdefault.jpg",
+            "width": 480,
+            "height": 360
+          }
+        },
+        "channelTitle": "웅키",
+        "liveBroadcastContent": "none",
+        "publishTime": "2024-03-25T09:00:47Z"
+      }
+    },
+    {
+      "kind": "youtube#searchResult",
+      "etag": "dEIs77nqOSAjeRh3U57sAfmjMWA",
+      "id": {
+        "kind": "youtube#video",
+        "videoId": "yqtCGojXEpM"
+      },
+      "snippet": {
+        "publishedAt": "2019-11-29T03:00:15Z",
+        "channelId": "UCqq-ovGE01ErlXakPihhKDA",
+        "title": "IU(아이유) &#39;Blueming(블루밍)&#39; 라이브🎤🎤(밴드ver.) | 가사 | 스페셜클립 | Special Clip | LYRICS [4K]",
+        "description": "IU(아이유) 'Blueming(블루밍)' 라이브    (밴드ver.) | 가사 | 스페셜클립 | Special Clip | LYRICS K-POP Wonderland, 1theK K-POP ...",
+        "thumbnails": {
+          "default": {
+            "url": "https://i.ytimg.com/vi/yqtCGojXEpM/default.jpg",
+            "width": 120,
+            "height": 90
+          },
+          "medium": {
+            "url": "https://i.ytimg.com/vi/yqtCGojXEpM/mqdefault.jpg",
+            "width": 320,
+            "height": 180
+          },
+          "high": {
+            "url": "https://i.ytimg.com/vi/yqtCGojXEpM/hqdefault.jpg",
+            "width": 480,
+            "height": 360
+          }
+        },
+        "channelTitle": "1theK Originals - 원더케이 오리지널",
+        "liveBroadcastContent": "none",
+        "publishTime": "2019-11-29T03:00:15Z"
+      }
+    },
+    {
+      "kind": "youtube#searchResult",
+      "etag": "YYyoCmQlvV5JIN0djn7m8n2Caqs",
+      "id": {
+        "kind": "youtube#video",
+        "videoId": "tQhgEYJo8Dc"
+      },
+      "snippet": {
+        "publishedAt": "2019-11-18T11:37:53Z",
+        "channelId": "UCmth4hMyizG-_W9jidBqs_A",
+        "title": "IU (아이유) - Blueming (Color Coded Lyrics Eng/Rom/Han/가사)",
+        "description": "All Rights Administered by Kakao M • Artist: IU(아이유) • Song ♫: Blueming • Album: \"Love poem\" • Released: 19.11.18 .",
+        "thumbnails": {
+          "default": {
+            "url": "https://i.ytimg.com/vi/tQhgEYJo8Dc/default.jpg",
+            "width": 120,
+            "height": 90
+          },
+          "medium": {
+            "url": "https://i.ytimg.com/vi/tQhgEYJo8Dc/mqdefault.jpg",
+            "width": 320,
+            "height": 180
+          },
+          "high": {
+            "url": "https://i.ytimg.com/vi/tQhgEYJo8Dc/hqdefault.jpg",
+            "width": 480,
+            "height": 360
+          }
+        },
+        "channelTitle": "Jaeguchi",
+        "liveBroadcastContent": "none",
+        "publishTime": "2019-11-18T11:37:53Z"
+      }
+    }
+  ]
+}
