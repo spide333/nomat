@@ -41,4 +41,11 @@ describe('normalizeForMatch', () => {
     expect(normalizeForMatch('')).toBe('');
     expect(normalizeForMatch('   ')).toBe('');
   });
+
+  it('removes typographic dashes and special punctuation', () => {
+    expect(normalizeForMatch('hello–world')).toBe('helloworld'); // en dash U+2013
+    expect(normalizeForMatch('hello—world')).toBe('helloworld'); // em dash U+2014
+    expect(normalizeForMatch('hello…')).toBe('hello');           // ellipsis U+2026
+    expect(normalizeForMatch('hello·world')).toBe('helloworld'); // middle dot U+00B7
+  });
 });

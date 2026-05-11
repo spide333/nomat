@@ -6,6 +6,7 @@
  * 2. Remove parenthesized substrings: (...), [...], {...} including content.
  * 3. Remove all whitespace.
  * 4. Remove punctuation: . , ! ? ' " - _ : ; / \ + & * # @ ~ ` ^ < > = | $ %
+ *    and typographic characters: – (en dash), — (em dash), … (ellipsis), · (middle dot)
  *
  * Hangul jamo are NOT decomposed. "라일락" stays "라일락".
  * Result is byte-comparable and codepoint-stable.
@@ -18,6 +19,6 @@ export function normalizeForMatch(input: string): string {
   // 3. Strip whitespace
   s = s.replace(/\s+/g, '');
   // 4. Strip punctuation
-  s = s.replace(/[.,!?'"\-_:;/\\+&*#@~`^<>=|$%]/g, '');
+  s = s.replace(/[.,!?'"\-_:;/\\+&*#@~`^<>=|$%–—…·]/g, '');
   return s;
 }
