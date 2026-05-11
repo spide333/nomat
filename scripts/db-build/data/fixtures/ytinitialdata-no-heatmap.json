@@ -1,0 +1,10 @@
+{
+  "responseContext": {
+    "serviceTrackingParams": []
+  },
+  "playerOverlays": {
+    "playerOverlayRenderer": {
+      "decoratedPlayerBarRenderer": null
+    }
+  }
+}
