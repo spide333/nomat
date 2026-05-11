@@ -1,4 +1,5 @@
 import { normalizeForMatch, type SeedSong, type ExtraQuiz } from '@nomat/shared';
+import { generateExtraQuizViaClaude } from './claude.js';
 
 const YEAR_WINDOW = 5;
 
@@ -28,4 +29,32 @@ export function sameArtistHitQuiz(target: SeedSong, corpus: SeedSong[]): ExtraQu
     answer: chosen.title,
     source: `corpus:${chosen.year}:rank${chosen.source_rank}`,
   };
+}
+
+export async function aiGeneratedQuiz(
+  target: SeedSong,
+): Promise<ExtraQuiz | null> {
+  const res = await generateExtraQuizViaClaude(target);
+  if (res.skip || !res.question || !res.answer) return null;
+  return {
+    type: 'ai_generated',
+    question: res.question,
+    answer: res.answer,
+    source: 'claude:sonnet-4-6',
+  };
+}
+
+/** Pick which quizzes to attach to a song. Order: prefer E (cheap), then G if missing. */
+export async function buildQuizzesForSong(
+  target: SeedSong,
+  corpus: SeedSong[],
+): Promise<ExtraQuiz[]> {
+  const out: ExtraQuiz[] = [];
+  const e = sameArtistHitQuiz(target, corpus);
+  if (e) out.push(e);
+  if (out.length === 0) {
+    const g = await aiGeneratedQuiz(target);
+    if (g) out.push(g);
+  }
+  return out;
 }

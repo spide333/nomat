@@ -57,3 +57,43 @@ export function parseAliasJson(text: string): AliasResult {
       : [],
   };
 }
+
+const QUIZ_PROMPT_SYSTEM = `당신은 한국 가요 트리비아 작가다. 주어진 곡 정보로 게임 추가퀴즈를 1개 만든다.
+
+규칙:
+- 정답은 매우 짧고 명확해야 한다 (단어 1~3개, 영문이거나 한국어 고유명사).
+- 질문은 한 문장. 발매 연도/앨범명/작곡가/차트순위 같은 메타데이터 질문은 금지.
+- 좋은 예: "이 곡이 OST로 쓰인 작품은?", "이 가수가 그해 음악방송에서 1위를 거머쥔 곡 중 같이 활동한 다른 멤버 출신 그룹은?".
+- 알 수 없거나 만들 적당한 트리비아가 없으면 {"skip": true}를 반환한다.
+- 출력은 JSON만.
+형식: {"question": "...", "answer": "..."} 또는 {"skip": true}`;
+
+export interface ClaudeExtraQuizResult {
+  question?: string;
+  answer?: string;
+  skip?: boolean;
+}
+
+export async function generateExtraQuizViaClaude(song: {
+  title: string;
+  artist: string;
+  year: number;
+}): Promise<ClaudeExtraQuizResult> {
+  const client = getAnthropic();
+  const resp = await client.messages.create({
+    model: 'claude-sonnet-4-6',
+    max_tokens: 300,
+    system: QUIZ_PROMPT_SYSTEM,
+    messages: [
+      { role: 'user', content: `곡: "${song.title}" / 가수: "${song.artist}" / 연도: ${song.year}` },
+    ],
+  });
+  const text = resp.content
+    .filter((c): c is Extract<typeof c, { type: 'text' }> => c.type === 'text')
+    .map((c) => c.text)
+    .join('')
+    .replace(/```json|```/g, '')
+    .trim();
+  const obj = JSON.parse(text) as ClaudeExtraQuizResult;
+  return obj;
+}

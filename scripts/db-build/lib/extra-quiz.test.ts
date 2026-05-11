@@ -1,6 +1,13 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { sameArtistHitQuiz } from './extra-quiz.js';
 import type { SeedSong } from '@nomat/shared';
+
+vi.mock('./claude.js', () => ({
+  generateExtraQuizViaClaude: vi.fn().mockResolvedValue({
+    question: '이 곡이 수록된 OST의 작품 장르는?',
+    answer: '드라마',
+  }),
+}));
 
 const corpus: SeedSong[] = [
   { title: '라일락', artist: '아이유', year: 2021, source_rank: 5 },
@@ -34,5 +41,22 @@ describe('sameArtistHitQuiz', () => {
     const target = corpus[1]!;
     const quiz = sameArtistHitQuiz(target, corpus);
     expect(quiz?.answer).not.toBe('Celebrity');
+  });
+});
+
+describe('buildQuizzesForSong', () => {
+  it('prefers same_artist_hit when available', async () => {
+    const { buildQuizzesForSong } = await import('./extra-quiz.js');
+    const quizzes = await buildQuizzesForSong(corpus[0]!, corpus);
+    expect(quizzes).toHaveLength(1);
+    expect(quizzes[0]!.type).toBe('same_artist_hit');
+  });
+
+  it('falls back to ai_generated when no same-artist hit exists', async () => {
+    const { buildQuizzesForSong } = await import('./extra-quiz.js');
+    const onlyOne: SeedSong[] = [{ title: '가시나', artist: '선미', year: 2017, source_rank: 6 }];
+    const quizzes = await buildQuizzesForSong(onlyOne[0]!, onlyOne);
+    expect(quizzes).toHaveLength(1);
+    expect(quizzes[0]!.type).toBe('ai_generated');
   });
 });
