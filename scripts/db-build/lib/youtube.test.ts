@@ -25,7 +25,7 @@ describe('parseDurationToSec', () => {
 describe('scoreCandidate', () => {
   it('rewards exact title+artist match in video title', () => {
     const s = scoreCandidate(
-      { videoTitle: 'IU(아이유) - Blueming (M/V)', channelTitle: '1theK (원더케이)' },
+      { videoTitle: '아이유(IU) - Blueming(블루밍) [Official MV]', channelTitle: '1theK (원더케이)' },
       { title: 'Blueming', artist: '아이유' },
     );
     expect(s).toBeGreaterThan(50);
