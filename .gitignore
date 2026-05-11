@@ -1,0 +1,9 @@
+node_modules/
+.next/
+dist/
+.env.local
+.env*.local
+*.log
+scripts/db-build/data/raw/
+.DS_Store
+.worktrees/
