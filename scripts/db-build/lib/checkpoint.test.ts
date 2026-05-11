@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { mkdtempSync, rmSync, existsSync } from 'node:fs';
+import { mkdtempSync, rmSync, existsSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { loadCheckpoint, saveCheckpoint } from './checkpoint.js';
@@ -37,8 +37,14 @@ describe('checkpoint', () => {
     expect(loadCheckpoint(dir, 'stage-2')).toEqual({ b: true });
   });
 
-  it('writes file atomically (no partial file on simulated crash)', () => {
+  it('writes the final file and leaves no .tmp sibling', () => {
     saveCheckpoint(dir, 'stage-1', { initial: true });
     expect(existsSync(join(dir, 'stage-1.json'))).toBe(true);
+    expect(existsSync(join(dir, 'stage-1.json.tmp'))).toBe(false);
+  });
+
+  it('returns null for a corrupt (invalid JSON) checkpoint file', () => {
+    writeFileSync(join(dir, 'stage-x.json'), '{not valid', 'utf8');
+    expect(loadCheckpoint(dir, 'stage-x')).toBeNull();
   });
 });

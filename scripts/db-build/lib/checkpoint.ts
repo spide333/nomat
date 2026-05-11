@@ -1,11 +1,19 @@
 import { readFileSync, writeFileSync, renameSync, existsSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 
-/** Load a JSON checkpoint, or null if absent. */
+/** Load a JSON checkpoint, or null if absent or corrupt. */
 export function loadCheckpoint<T>(dir: string, name: string): T | null {
   const path = join(dir, `${name}.json`);
   if (!existsSync(path)) return null;
-  return JSON.parse(readFileSync(path, 'utf8')) as T;
+  try {
+    return JSON.parse(readFileSync(path, 'utf8')) as T;
+  } catch (err) {
+    if (err instanceof SyntaxError) {
+      console.warn(`[checkpoint] corrupt JSON at ${path}, treating as missing: ${err.message}`);
+      return null;
+    }
+    throw err;
+  }
 }
 
 /** Save a JSON checkpoint atomically (write to tmp, rename). */
