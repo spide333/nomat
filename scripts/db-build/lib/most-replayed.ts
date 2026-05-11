@@ -91,3 +91,38 @@ export function parseYtInitialData(html: string): unknown | null {
     return null;
   }
 }
+
+import { chromium, type BrowserContext } from 'playwright';
+
+/** Fetch ytInitialData for a video via Playwright. Re-use the context across calls. */
+export async function fetchVideoInitialData(
+  ctx: BrowserContext,
+  videoId: string,
+): Promise<unknown | null> {
+  const page = await ctx.newPage();
+  try {
+    await page.goto(`https://m.youtube.com/watch?v=${videoId}`, {
+      waitUntil: 'domcontentloaded',
+      timeout: 30_000,
+    });
+    // Give ytInitialData time to populate.
+    await page.waitForFunction(() => 'ytInitialData' in window, { timeout: 15_000 });
+    const data = await page.evaluate(() => (window as unknown as { ytInitialData: unknown }).ytInitialData);
+    return data ?? null;
+  } catch {
+    return null;
+  } finally {
+    await page.close();
+  }
+}
+
+/** Helper: launch Playwright with sane defaults. Caller closes browser. */
+export async function launchPwBrowser() {
+  const browser = await chromium.launch({ headless: true });
+  const ctx = await browser.newContext({
+    userAgent: 'Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36',
+    viewport: { width: 412, height: 915 },
+    locale: 'ko-KR',
+  });
+  return { browser, ctx };
+}
