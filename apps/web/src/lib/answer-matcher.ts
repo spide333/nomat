@@ -11,23 +11,31 @@ const FUZZ_DISTANCE = 1;
 function osaDistance(a: string, b: string): number {
   const m = a.length;
   const n = b.length;
-  const d: number[][] = Array.from({ length: m + 1 }, (_, i) =>
-    Array.from({ length: n + 1 }, (_, j) => (i === 0 ? j : j === 0 ? i : 0))
-  );
+  // Flat row-major buffer; safer for strict noUncheckedIndexedAccess than nested arrays.
+  const w = n + 1;
+  const d = new Array<number>((m + 1) * w);
+  for (let i = 0; i <= m; i++) d[i * w] = i;
+  for (let j = 0; j <= n; j++) d[j] = j;
   for (let i = 1; i <= m; i++) {
     for (let j = 1; j <= n; j++) {
-      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
-      d[i][j] = Math.min(
-        d[i - 1][j] + 1,       // deletion
-        d[i][j - 1] + 1,       // insertion
-        d[i - 1][j - 1] + cost // substitution
-      );
-      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) {
-        d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + cost); // transposition
+      const cost = a.charAt(i - 1) === b.charAt(j - 1) ? 0 : 1;
+      const del = (d[(i - 1) * w + j] as number) + 1;
+      const ins = (d[i * w + (j - 1)] as number) + 1;
+      const sub = (d[(i - 1) * w + (j - 1)] as number) + cost;
+      let best = Math.min(del, ins, sub);
+      if (
+        i > 1 &&
+        j > 1 &&
+        a.charAt(i - 1) === b.charAt(j - 2) &&
+        a.charAt(i - 2) === b.charAt(j - 1)
+      ) {
+        const trans = (d[(i - 2) * w + (j - 2)] as number) + cost;
+        if (trans < best) best = trans;
       }
+      d[i * w + j] = best;
     }
   }
-  return d[m][n];
+  return d[m * w + n] as number;
 }
 
 export interface SongMatchData {
