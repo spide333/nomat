@@ -41,8 +41,12 @@ async function main() {
       }
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
+      const isQuota =
+        msg.includes('quotaExceeded') ||
+        msg.includes('exceeded your') ||
+        msg.toLowerCase().includes('quota');
       console.error(`[stage-3] error on ${key}: ${msg}`);
-      if (msg.includes('quotaExceeded')) {
+      if (isQuota) {
         console.error('[stage-3] quota exceeded; saving and exiting. Rerun tomorrow.');
         saveCheckpoint(DATA_DIR, 'stage-3', { entries });
         return;
