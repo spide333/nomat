@@ -1,8 +1,8 @@
-export { normalizeForMatch } from './normalize.js';
+export { normalizeForMatch } from './normalize';
 export type {
   SeedSong,
   YoutubeMatch,
   MostReplayed,
   ExtraQuizType,
   ExtraQuiz,
-} from './types.js';
+} from './types';
