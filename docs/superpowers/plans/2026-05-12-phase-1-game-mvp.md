@@ -19,7 +19,7 @@
 - Answer slots: **title** and **artist** (no extra quiz; no team mode; that's Phase 2)
 - Buzzer scoring: 1st = 1.0pt, 2nd within 0.5s = 0.5pt
 - **Audio difficulty** (5 modes): `start`=0s, `easy`=most-replayed, `normal`=15s before most-replayed, `hard`=30s before end, `random`
-- **Song-pool difficulty** (4 tiers) based on `popularity_rank`: `easy`=1-20, `normal`=1-50, `hard`=1-100, `very_hard`=50-100
+- **Song-pool difficulty** (4 tiers) based on year-partitioned `popularity_percentile` (0.0=best, 1.0=worst): `easy`=top 20% per year, `normal`=top 50%, `hard`=all, `very_hard`=bottom 50%
 - 15-round default (configurable by host: 5-25), 30s max per round
 - End-of-game results, "다시" returns to lobby
 
@@ -203,12 +203,21 @@ export type SongDifficulty = 'easy' | 'normal' | 'hard' | 'very_hard';
 export type AnswerMode = 'title_only' | 'artist_only' | 'title_and_artist';
 export type AnswerSlot = 'title' | 'artist';
 
-/** popularity_rank ranges per song-pool difficulty. Inclusive on both ends. */
-export const SONG_RANK_RANGE: Record<SongDifficulty, [number, number]> = {
-  easy: [1, 20],
-  normal: [1, 50],
-  hard: [1, 100],
-  very_hard: [50, 100],
+/**
+ * popularity_percentile ranges per song-pool difficulty.
+ *
+ * `popularity_percentile` is a per-year normalized rank (Postgres PERCENT_RANK
+ * partitioned by year), 0.0 for best rank in year, 1.0 for worst. Using
+ * percentile lets us support varying songs-per-year (100 in 1990-1999, 300
+ * in 2000-2025) without hardcoding rank ceilings.
+ *
+ * Inclusive on both ends.
+ */
+export const SONG_PERCENTILE_RANGE: Record<SongDifficulty, [number, number]> = {
+  easy: [0.0, 0.2],        // top 20% per year
+  normal: [0.0, 0.5],      // top 50%
+  hard: [0.0, 1.0],        // all
+  very_hard: [0.5, 1.0],   // bottom 50%
 };
 
 export interface RoomSettings {
@@ -962,10 +971,11 @@ git commit -m "Phase 1: add browser-side anon Supabase client"
 
 ---
 
-## Task 10: Migration — game tables + RLS
+## Task 10: Migration — game tables + RLS + songs popularity_percentile
 
 **Files:**
 - Create: `supabase/migrations/20260513000000_game_tables.sql`
+- Create: `supabase/migrations/20260513000001_songs_popularity_percentile.sql`
 
 - [ ] **Step 1: Write migration**
 
@@ -1060,17 +1070,49 @@ create policy "round_answers readable after round ends"
 
 > **Phase 2 will tighten RLS** when OAuth-authenticated users exist (restrict reads to room members only via `auth.uid()`). For Phase 1 with guest-only play, broad read access is acceptable — invite codes provide the obscurity, not RLS.
 
-- [ ] **Step 2: User applies migration**
+- [ ] **Step 1b: Write songs percentile migration**
+
+Create `supabase/migrations/20260513000001_songs_popularity_percentile.sql`:
+```sql
+-- Add a year-partitioned percentile column for song-pool difficulty filtering.
+-- 0.0 = best rank within year, 1.0 = worst. Recomputed via the populate UPDATE below.
+
+alter table public.songs
+  add column if not exists popularity_percentile numeric(5,4);
+
+-- Populate from existing popularity_rank. Songs with NULL popularity_rank stay NULL
+-- and are excluded from song-pool difficulty filters.
+update public.songs s
+set popularity_percentile = sub.pr
+from (
+  select id,
+         percent_rank() over (partition by year order by popularity_rank asc) as pr
+  from public.songs
+  where popularity_rank is not null
+) sub
+where s.id = sub.id;
+
+create index if not exists songs_year_percentile_idx
+  on public.songs (year, popularity_percentile)
+  where popularity_percentile is not null;
+```
+
+> **Forward maintenance:** When new songs are inserted in future phases, this column needs to be recomputed for that year. Phase 4 will introduce a trigger or scheduled job; for Phase 0+1 we backfill once and update manually if data changes.
+
+- [ ] **Step 2: User applies migrations**
 
 The implementer should print this instruction and STOP, waiting for user confirmation:
 
-> "Migration ready. Please apply via Supabase Dashboard → SQL Editor → paste `supabase/migrations/20260513000000_game_tables.sql` → Run. Reply 'applied' when done."
+> "Two migrations ready. Apply in order via Supabase Dashboard → SQL Editor:
+> 1. `supabase/migrations/20260513000000_game_tables.sql`
+> 2. `supabase/migrations/20260513000001_songs_popularity_percentile.sql`
+>
+> Run each, then reply 'applied'."
 
 Once user replies, continue to Step 3.
 
 - [ ] **Step 3: Verify**
 
-Create a quick verification script. From monorepo root:
 ```bash
 cd scripts/db-build && pnpm tsx -e "
 import { config as loadDotenv } from 'dotenv';
@@ -1083,15 +1125,23 @@ for (const t of ['rooms','room_players','games','rounds','round_answers']) {
   if (error) { console.error('FAIL on', t, ':', error.message); process.exit(1); }
   console.log('OK:', t);
 }
+// Percentile column populated?
+const { data, error } = await sb.from('songs').select('popularity_percentile').not('popularity_percentile', 'is', null).limit(1);
+if (error) { console.error('FAIL percentile:', error.message); process.exit(1); }
+if (!data || data.length === 0) {
+  console.error('FAIL: no rows have popularity_percentile populated — did the UPDATE run?');
+  process.exit(1);
+}
+console.log('OK: songs.popularity_percentile populated (sample:', data[0].popularity_percentile, ')');
 "
 ```
-Expected: 5 "OK" lines.
+Expected: 5 "OK" lines for tables + 1 "OK" line for the percentile column.
 
 - [ ] **Step 4: Commit**
 
 ```bash
-git add supabase/migrations/20260513000000_game_tables.sql
-git commit -m "Phase 1: migration for rooms, room_players, games, rounds, round_answers"
+git add supabase/migrations/20260513000000_game_tables.sql supabase/migrations/20260513000001_songs_popularity_percentile.sql
+git commit -m "Phase 1: migrations for game tables + songs popularity_percentile"
 ```
 
 ---
@@ -1600,7 +1650,7 @@ import { getServerSupabase } from '@/lib/supabase-server';
 import { ensureGuestSessionId } from '@/lib/guest-session';
 import { pickSnippetStart } from '@/lib/snippet-selector';
 import { gameChannel, REALTIME_EVENT_NAME, type RoundStartEvent, type GameEndEvent } from '@/lib/realtime-events';
-import { SONG_RANK_RANGE, type Round, type RoomSettings, type FinalScores } from '@/lib/room-types';
+import { SONG_PERCENTILE_RANGE, type Round, type RoomSettings, type FinalScores } from '@/lib/room-types';
 
 interface Body {
   game_id: string;
@@ -1636,23 +1686,23 @@ export async function POST(req: Request) {
   }
 
   // Pick a random eligible song.
-  // Filter by year_range AND popularity_rank range derived from song_difficulty.
-  const [rankLo, rankHi] = SONG_RANK_RANGE[settings.song_difficulty];
+  // Filter by year_range AND popularity_percentile range derived from song_difficulty.
+  const [pctLo, pctHi] = SONG_PERCENTILE_RANGE[settings.song_difficulty];
   const { data: candidates, error: songErr } = await sb
     .from('songs')
     .select('id,title,artist,youtube_video_id,youtube_duration_sec,most_replayed_start_sec')
     .gte('year', settings.year_range[0])
     .lte('year', settings.year_range[1])
-    .gte('popularity_rank', rankLo)
-    .lte('popularity_rank', rankHi)
+    .gte('popularity_percentile', pctLo)
+    .lte('popularity_percentile', pctHi)
     .eq('disabled', false)
-    .limit(100);
+    .limit(200);
   if (songErr) return NextResponse.json({ error: songErr.message }, { status: 500 });
 
   const available = (candidates ?? []).filter((s) => !used.has(s.id));
   if (available.length === 0) {
     return NextResponse.json(
-      { error: `no songs available for year_range=${settings.year_range.join('-')} rank=${rankLo}-${rankHi}` },
+      { error: `no songs available for year_range=${settings.year_range.join('-')} pct=${pctLo}-${pctHi}` },
       { status: 500 },
     );
   }
@@ -2911,7 +2961,7 @@ Report DONE.
 | Guest session via cookie | Task 7, 11 |
 | Title + artist answer slots, 1pt + 0.5pt 0.5s window | Task 5, 6, 17 |
 | Audio difficulty (start/easy/normal/hard/random + clamp) | Task 4 |
-| Song-pool difficulty (popularity_rank range filter) | Task 2 (SONG_RANK_RANGE), 16 |
+| Song-pool difficulty (per-year percentile filter) | Task 2 (SONG_PERCENTILE_RANGE), 10 (popularity_percentile migration), 16 |
 | 15-round default, host adjustable | Task 2 (DEFAULT_ROOM_SETTINGS), 14 |
 | YouTube IFrame hidden | Task 24 |
 | Server-authoritative scoring | Task 17 |
