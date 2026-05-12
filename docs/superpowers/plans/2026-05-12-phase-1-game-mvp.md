@@ -18,7 +18,8 @@
 - Guest play only (no OAuth); guest_session_id cookie identifies player across reloads
 - Answer slots: **title** and **artist** (no extra quiz; no team mode; that's Phase 2)
 - Buzzer scoring: 1st = 1.0pt, 2nd within 0.5s = 0.5pt
-- Snippet selection: Easy/Normal/Hard/Random difficulty
+- **Audio difficulty** (5 modes): `start`=0s, `easy`=most-replayed, `normal`=15s before most-replayed, `hard`=30s before end, `random`
+- **Song-pool difficulty** (4 tiers) based on `popularity_rank`: `easy`=1-20, `normal`=1-50, `hard`=1-100, `very_hard`=50-100
 - 15-round default (configurable by host: 5-25), 30s max per round
 - End-of-game results, "다시" returns to lobby
 
@@ -195,23 +196,36 @@ git commit -m "Phase 1: add @supabase/ssr, fast-levenshtein, playwright deps"
 
 ```typescript
 export type RoomStatus = 'lobby' | 'in_game' | 'ended';
-export type Difficulty = 'easy' | 'normal' | 'hard' | 'random';
+/** Audio snippet difficulty — where in the song to start playback. */
+export type AudioDifficulty = 'start' | 'easy' | 'normal' | 'hard' | 'random';
+/** Song pool difficulty — which slice of the popularity_rank corpus to draw from. */
+export type SongDifficulty = 'easy' | 'normal' | 'hard' | 'very_hard';
 export type AnswerMode = 'title_only' | 'artist_only' | 'title_and_artist';
 export type AnswerSlot = 'title' | 'artist';
 
+/** popularity_rank ranges per song-pool difficulty. Inclusive on both ends. */
+export const SONG_RANK_RANGE: Record<SongDifficulty, [number, number]> = {
+  easy: [1, 20],
+  normal: [1, 50],
+  hard: [1, 100],
+  very_hard: [50, 100],
+};
+
 export interface RoomSettings {
-  round_count: number;        // 5..25, default 15
-  max_duration_sec: number;   // default 30
+  round_count: number;          // 5..25, default 15
+  max_duration_sec: number;     // default 30
   year_range: [number, number]; // e.g., [2010, 2019]
-  difficulty: Difficulty;     // default 'normal'
-  answer_mode: AnswerMode;    // default 'title_and_artist'
+  audio_difficulty: AudioDifficulty;  // default 'easy'
+  song_difficulty: SongDifficulty;    // default 'normal'
+  answer_mode: AnswerMode;      // default 'title_and_artist'
 }
 
 export const DEFAULT_ROOM_SETTINGS: RoomSettings = {
   round_count: 15,
   max_duration_sec: 30,
   year_range: [1990, 2026],
-  difficulty: 'normal',
+  audio_difficulty: 'easy',
+  song_difficulty: 'normal',
   answer_mode: 'title_and_artist',
 };
 
@@ -413,44 +427,53 @@ git commit -m "Phase 1: add room code generator (no confusable chars)"
 
 Create `apps/web/tests/lib/snippet-selector.test.ts`:
 ```typescript
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import { pickSnippetStart } from '@/lib/snippet-selector';
 
 describe('pickSnippetStart', () => {
-  it('easy: returns most_replayed_start when present', () => {
-    expect(pickSnippetStart('easy', { most_replayed: 75, duration: 220 }, () => 0.5)).toBe(75);
+  it('start: always 0', () => {
+    expect(pickSnippetStart('start', { most_replayed: 80, duration: 220 })).toBe(0);
+    expect(pickSnippetStart('start', { most_replayed: null, duration: 220 })).toBe(0);
   });
-  it('easy: defaults to 60 when most_replayed null', () => {
-    expect(pickSnippetStart('easy', { most_replayed: null, duration: 220 }, () => 0.5)).toBe(60);
+
+  it('easy: returns most_replayed when present', () => {
+    expect(pickSnippetStart('easy', { most_replayed: 75, duration: 220 })).toBe(75);
   });
-  it('normal: base ±15s window using deterministic rand', () => {
-    // rand=0 → low end, rand=1 → high end
-    const baseLow = pickSnippetStart('normal', { most_replayed: 100, duration: 300 }, () => 0);
-    const baseHigh = pickSnippetStart('normal', { most_replayed: 100, duration: 300 }, () => 0.999);
-    expect(baseLow).toBe(85);
-    expect(baseHigh).toBe(114); // 100 + 15*0.999 ≈ 114
+  it('easy: falls back to 60s when most_replayed null', () => {
+    expect(pickSnippetStart('easy', { most_replayed: null, duration: 220 })).toBe(60);
   });
-  it('hard: full range minus 30s window', () => {
-    const low = pickSnippetStart('hard', { most_replayed: null, duration: 200 }, () => 0);
-    const high = pickSnippetStart('hard', { most_replayed: null, duration: 200 }, () => 0.999);
-    expect(low).toBe(0);
-    expect(high).toBe(169); // 200-30=170, *0.999 ≈ 169
+
+  it('normal: 15s before most_replayed', () => {
+    expect(pickSnippetStart('normal', { most_replayed: 80, duration: 220 })).toBe(65);
   });
-  it('clamps to [0, duration-5]', () => {
-    // Short video — clamp upper bound
-    expect(pickSnippetStart('easy', { most_replayed: 100, duration: 60 }, () => 0.5)).toBe(55);
-    // Clamp lower bound
-    expect(pickSnippetStart('normal', { most_replayed: 5, duration: 200 }, () => 0)).toBe(0);
+  it('normal: clamps to 0 when most_replayed < 15s', () => {
+    expect(pickSnippetStart('normal', { most_replayed: 10, duration: 200 })).toBe(0);
   });
-  it('random: picks one of easy/normal/hard each call', () => {
-    const choices = new Set<number>();
-    // Rand returns sequence: 0, 0.4, 0.7, ... (rand for difficulty pick is rand0; rand for offset is rand1)
-    for (let i = 0; i < 30; i++) {
-      const r = vi.fn().mockReturnValueOnce(i / 30).mockReturnValue(0.5);
-      choices.add(pickSnippetStart('random', { most_replayed: 90, duration: 220 }, r));
-    }
-    // Multiple distinct outputs expected
-    expect(choices.size).toBeGreaterThan(1);
+  it('normal: falls back to (60 - 15) = 45s when most_replayed null', () => {
+    expect(pickSnippetStart('normal', { most_replayed: null, duration: 220 })).toBe(45);
+  });
+
+  it('hard: duration - 30 (outro)', () => {
+    expect(pickSnippetStart('hard', { most_replayed: 80, duration: 220 })).toBe(190);
+  });
+  it('hard: clamps to 0 when duration < 30s', () => {
+    expect(pickSnippetStart('hard', { most_replayed: null, duration: 25 })).toBe(0);
+  });
+
+  it('global clamp: result is always in [0, duration-5]', () => {
+    // easy on a 60s song with most_replayed=80 → clamp to 55
+    expect(pickSnippetStart('easy', { most_replayed: 80, duration: 60 })).toBe(55);
+    // hard on a 30s song → would be 0, clamps to 0 (lower bound)
+    expect(pickSnippetStart('hard', { most_replayed: null, duration: 30 })).toBe(0);
+  });
+
+  it('random: deterministic with seeded rand picks one of the 4 outputs', () => {
+    const song = { most_replayed: 90, duration: 220 };
+    // rand=0 → first option (start=0), rand=0.99 → last option (hard=190)
+    expect(pickSnippetStart('random', song, () => 0)).toBe(0);     // start
+    expect(pickSnippetStart('random', song, () => 0.26)).toBe(90); // easy (90)
+    expect(pickSnippetStart('random', song, () => 0.51)).toBe(75); // normal (90-15)
+    expect(pickSnippetStart('random', song, () => 0.76)).toBe(190);// hard (220-30)
   });
 });
 ```
@@ -466,48 +489,48 @@ Expected: FAIL.
 
 Create `apps/web/src/lib/snippet-selector.ts`:
 ```typescript
-import type { Difficulty } from './room-types';
+import type { AudioDifficulty } from './room-types';
 
-const DEFAULT_BASE_SEC = 60;
-const NORMAL_WINDOW = 15;
-const SNIPPET_MAX = 30;
-const SAFETY_END_BUFFER = 5;
+const DEFAULT_MOST_REPLAYED_FALLBACK = 60;
+const NORMAL_LEAD_SEC = 15;       // normal plays this many seconds BEFORE the hook
+const HARD_FROM_END_SEC = 30;     // hard starts this many seconds before song end
+const SAFETY_END_BUFFER = 5;      // clamp upper bound so playback doesn't run past end
 
 export interface SongTiming {
   most_replayed: number | null;
   duration: number;
 }
 
+type ConcreteDifficulty = Exclude<AudioDifficulty, 'random'>;
+const CONCRETE: ConcreteDifficulty[] = ['start', 'easy', 'normal', 'hard'];
+
 export function pickSnippetStart(
-  difficulty: Difficulty,
+  difficulty: AudioDifficulty,
   song: SongTiming,
   rand: () => number = Math.random,
 ): number {
-  const realDifficulty: Exclude<Difficulty, 'random'> =
-    difficulty === 'random' ? pickRandomDifficulty(rand()) : difficulty;
+  const real: ConcreteDifficulty =
+    difficulty === 'random' ? CONCRETE[Math.floor(rand() * CONCRETE.length)]! : difficulty;
 
   let start: number;
-  if (realDifficulty === 'easy') {
-    start = song.most_replayed ?? DEFAULT_BASE_SEC;
-  } else if (realDifficulty === 'normal') {
-    const base = song.most_replayed ?? DEFAULT_BASE_SEC;
-    const offset = (rand() * 2 - 1) * NORMAL_WINDOW;
-    start = base + offset;
-  } else {
-    // hard
-    const max = Math.max(0, song.duration - SNIPPET_MAX);
-    start = rand() * max;
+  switch (real) {
+    case 'start':
+      start = 0;
+      break;
+    case 'easy':
+      start = song.most_replayed ?? DEFAULT_MOST_REPLAYED_FALLBACK;
+      break;
+    case 'normal':
+      start = (song.most_replayed ?? DEFAULT_MOST_REPLAYED_FALLBACK) - NORMAL_LEAD_SEC;
+      break;
+    case 'hard':
+      start = song.duration - HARD_FROM_END_SEC;
+      break;
   }
 
   start = Math.floor(start);
   const upper = Math.max(0, song.duration - SAFETY_END_BUFFER);
   return Math.max(0, Math.min(upper, start));
-}
-
-function pickRandomDifficulty(r: number): 'easy' | 'normal' | 'hard' {
-  if (r < 1 / 3) return 'easy';
-  if (r < 2 / 3) return 'normal';
-  return 'hard';
 }
 ```
 
@@ -1431,6 +1454,14 @@ export async function PUT(req: Request, { params }: { params: Promise<{ code: st
   if (merged.max_duration_sec < 10 || merged.max_duration_sec > 60) {
     return NextResponse.json({ error: 'max_duration_sec must be 10-60' }, { status: 400 });
   }
+  const validAudio: ReadonlyArray<string> = ['start', 'easy', 'normal', 'hard', 'random'];
+  const validSong: ReadonlyArray<string> = ['easy', 'normal', 'hard', 'very_hard'];
+  if (!validAudio.includes(merged.audio_difficulty)) {
+    return NextResponse.json({ error: 'invalid audio_difficulty' }, { status: 400 });
+  }
+  if (!validSong.includes(merged.song_difficulty)) {
+    return NextResponse.json({ error: 'invalid song_difficulty' }, { status: 400 });
+  }
 
   const { error } = await sb.from('rooms').update({ settings: merged }).eq('id', room.id);
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
@@ -1569,7 +1600,7 @@ import { getServerSupabase } from '@/lib/supabase-server';
 import { ensureGuestSessionId } from '@/lib/guest-session';
 import { pickSnippetStart } from '@/lib/snippet-selector';
 import { gameChannel, REALTIME_EVENT_NAME, type RoundStartEvent, type GameEndEvent } from '@/lib/realtime-events';
-import type { Round, RoomSettings, FinalScores } from '@/lib/room-types';
+import { SONG_RANK_RANGE, type Round, type RoomSettings, type FinalScores } from '@/lib/room-types';
 
 interface Body {
   game_id: string;
@@ -1604,22 +1635,31 @@ export async function POST(req: Request) {
     return NextResponse.json({ game_ended: true });
   }
 
-  // Pick a random eligible song
+  // Pick a random eligible song.
+  // Filter by year_range AND popularity_rank range derived from song_difficulty.
+  const [rankLo, rankHi] = SONG_RANK_RANGE[settings.song_difficulty];
   const { data: candidates, error: songErr } = await sb
     .from('songs')
     .select('id,title,artist,youtube_video_id,youtube_duration_sec,most_replayed_start_sec')
     .gte('year', settings.year_range[0])
     .lte('year', settings.year_range[1])
+    .gte('popularity_rank', rankLo)
+    .lte('popularity_rank', rankHi)
     .eq('disabled', false)
-    .limit(50);
+    .limit(100);
   if (songErr) return NextResponse.json({ error: songErr.message }, { status: 500 });
 
   const available = (candidates ?? []).filter((s) => !used.has(s.id));
-  if (available.length === 0) return NextResponse.json({ error: 'no songs available' }, { status: 500 });
+  if (available.length === 0) {
+    return NextResponse.json(
+      { error: `no songs available for year_range=${settings.year_range.join('-')} rank=${rankLo}-${rankHi}` },
+      { status: 500 },
+    );
+  }
   const song = available[Math.floor(Math.random() * available.length)]!;
 
   const start = pickSnippetStart(
-    settings.difficulty,
+    settings.audio_difficulty,
     { most_replayed: song.most_replayed_start_sec, duration: song.youtube_duration_sec },
   );
 
@@ -2339,7 +2379,11 @@ export default function LobbyView({ room, players, me, onGameStarted }: Props) {
       </section>
 
       <section style={{ marginTop: 24, color: '#888', fontSize: 14 }}>
-        <p>설정: {room.settings.round_count}라운드 · {room.settings.max_duration_sec}초/라운드 · 난이도 {room.settings.difficulty}</p>
+        <p>
+          {room.settings.round_count}라운드 · {room.settings.max_duration_sec}초/라운드 ·
+          오디오 {room.settings.audio_difficulty} · 곡 풀 {room.settings.song_difficulty} ·
+          {room.settings.year_range[0]}~{room.settings.year_range[1]}
+        </p>
       </section>
     </main>
   );
@@ -2866,7 +2910,8 @@ Report DONE.
 | Private rooms, 6-char code | Task 3, 12 |
 | Guest session via cookie | Task 7, 11 |
 | Title + artist answer slots, 1pt + 0.5pt 0.5s window | Task 5, 6, 17 |
-| Snippet difficulty (Easy/Normal/Hard/Random, clamp) | Task 4 |
+| Audio difficulty (start/easy/normal/hard/random + clamp) | Task 4 |
+| Song-pool difficulty (popularity_rank range filter) | Task 2 (SONG_RANK_RANGE), 16 |
 | 15-round default, host adjustable | Task 2 (DEFAULT_ROOM_SETTINGS), 14 |
 | YouTube IFrame hidden | Task 24 |
 | Server-authoritative scoring | Task 17 |
@@ -2880,7 +2925,8 @@ Report DONE.
 - Team mode — Phase 2
 - Extra quiz — Phase 2 (DB column exists, not surfaced in game)
 - Disconnect/grace-period handling — Phase 2 (Phase 1 simply records left_at on leave; mid-game disconnects produce stalled rounds; the timeout-driven `/api/rounds/[id]/end` covers most cases)
-- Difficulty-by-round-random variation — Phase 2
+- YouTube view-count enrichment for song-pool difficulty — Phase 4 (Phase 1 ranks songs by `popularity_rank` alone; adding view count via `videos.list?part=statistics` would allow a combined score)
+- Genre filter — Phase 4
 - Anti-Shazam — Phase 3
 - Public matchmaking, ranking, seasons — Phase 3
 - Stats, history, friend system — Phase 3+
