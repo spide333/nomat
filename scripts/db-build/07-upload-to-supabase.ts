@@ -26,7 +26,7 @@ async function main() {
   const stage6 = loadCheckpoint<{ entries: Stage6Entry[] }>(DATA_DIR, 'stage-6');
   if (!stage6) throw new Error('Stage 6 checkpoint missing.');
 
-  const rows = stage6.entries
+  const mappedRows = stage6.entries
     .filter((e) => e.match) // drop songs without a YouTube match
     .map((e) => ({
       title: e.seed.title,
@@ -44,6 +44,25 @@ async function main() {
       popularity_rank: e.seed.source_rank ?? null,
       source_data: { source: 'melon', seed_year: e.seed.year, match_score: e.match!.match_score },
     }));
+
+  // Dedupe by youtube_video_id: two different (title, artist) seeds can map to
+  // the same official YouTube video (e.g., "잔소리" and "잔소리 (With 2AM 슬옹)").
+  // Keep the first occurrence (earliest year wins on ties since stage-2 already
+  // ordered earliest-first).
+  const seenVids = new Set<string>();
+  const rows: typeof mappedRows = [];
+  let dropped = 0;
+  for (const r of mappedRows) {
+    if (seenVids.has(r.youtube_video_id)) {
+      dropped++;
+      continue;
+    }
+    seenVids.add(r.youtube_video_id);
+    rows.push(r);
+  }
+  if (dropped > 0) {
+    console.log(`[stage-7] deduped ${dropped} rows with duplicate youtube_video_id`);
+  }
 
   console.log(`[stage-7] uploading ${rows.length} rows...`);
   const supabase = getSupabaseAdmin();
