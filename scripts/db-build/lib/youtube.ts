@@ -70,11 +70,11 @@ export function pickBestVideo(
   };
 }
 
-/** Live API call — uses YOUTUBE_DATA_API_KEY from env. */
+/** Live API call — caller must supply the API key (use KeyPool.getCurrentKey()). */
 export async function searchYoutubeForSong(
   q: { title: string; artist: string },
+  key: string,
 ): Promise<{ resp: YoutubeSearchResponse; pick: YoutubeMatch | null }> {
-  const key = process.env.YOUTUBE_DATA_API_KEY;
   if (!key) throw new Error('YOUTUBE_DATA_API_KEY not set');
   const searchResp = await youtube.search.list({
     key,
